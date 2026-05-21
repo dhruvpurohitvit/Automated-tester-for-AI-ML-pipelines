@@ -36,6 +36,6 @@ def setup_logger(name, log_file, level=logging.INFO):
 # Pre-configured loggers for different components
 app_logger = setup_logger("app", "test_execution.log")
 pipeline_logger = setup_logger("pipeline", "test_execution.log")
-regression_logger = setup_logger("regression", "regression.log")
-performance_logger = setup_logger("performance", "performance.log")
+regression_logger = setup_logger("regression", "test_execution.log")
+performance_logger = setup_logger("performance", "test_execution.log")
 test_logger = setup_logger("tests", "test_execution.log")
