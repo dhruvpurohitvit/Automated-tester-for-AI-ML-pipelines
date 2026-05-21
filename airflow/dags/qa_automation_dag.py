@@ -30,7 +30,7 @@ with DAG(
         task_id="run_pipeline",
         bash_command=f"""
         cd "{PROJECT_PATH}" &&
-        {PYTHON_PATH} -m pipeline.core
+        {PYTHON_PATH} -c "from pipeline.core import run_pipeline; run_pipeline()"
         """
     )
 
@@ -39,7 +39,7 @@ with DAG(
         task_id="api_tests",
         bash_command=f"""
         cd "{PROJECT_PATH}" &&
-        {PYTEST_PATH} tests/api -m api
+        {PYTEST_PATH} -m api
         """
     )
 
@@ -57,7 +57,7 @@ with DAG(
         task_id="regression_tests",
         bash_command=f"""
         cd "{PROJECT_PATH}" &&
-        {PYTEST_PATH} tests/regression -m regression
+        {PYTEST_PATH} -m regression
         """
     )
 
@@ -66,33 +66,33 @@ with DAG(
         task_id="performance_tests",
         bash_command=f"""
         cd "{PROJECT_PATH}" &&
-        {PYTEST_PATH} tests/performance -m performance
+        {PYTEST_PATH} -m performance
         """
     )
 
     # Step 6 - Generate Reports
     generate_reports = BashOperator(
-    	task_id="generate_reports",
-    	bash_command=f"""
-    	cd "{PROJECT_PATH}" &&
+        task_id="generate_reports",
+        bash_command=f"""
+        cd "{PROJECT_PATH}" &&
 
-    	TIMESTAMP=$(date +%Y_%m_%d_%H%M%S) &&
+        TIMESTAMP=$(date +%Y_%m_%d_%H%M%S) &&
 
-    	mkdir -p reports/html_reports &&
-    	mkdir -p reports/coverage_reports &&
+        mkdir -p reports/html_reports &&
+        mkdir -p reports/coverage_reports &&
 
-    	{PYTEST_PATH} tests \
-    	--cov=pipeline \
-    	--cov-report=html:reports/coverage_reports/coverage_$TIMESTAMP \
-    	--html=reports/html_reports/report_$TIMESTAMP.html \
-    	--self-contained-html
-    	"""
+        {PYTEST_PATH} tests \
+        --cov=pipeline \
+        --cov-report=html:reports/coverage_reports/coverage_$TIMESTAMP \
+        --html=reports/html_reports/report_$TIMESTAMP.html \
+        --self-contained-html
+        """
     )
 
     (
         run_pipeline
         >> api_tests
-	>> schema_tests
+        >> schema_tests
         >> regression_tests
         >> performance_tests
         >> generate_reports

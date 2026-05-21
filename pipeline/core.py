@@ -1,7 +1,19 @@
 import time
 import random
+import os
+import joblib
+import pandas as pd
 from utils.logger import pipeline_logger as logger
 from utils.config import get_setting
+
+# Load model globally
+MODEL_PATH = os.environ.get("MODEL_PATH", "models/student_model.pkl")
+try:
+    ml_model = joblib.load(MODEL_PATH)
+    logger.info(f"Successfully loaded ML model from {MODEL_PATH}")
+except Exception as e:
+    logger.warning(f"Failed to load ML model from {MODEL_PATH}. Exception: {e}")
+    ml_model = None
 
 # This is our raw data coming into the pipeline
 RAW_DATA = [
@@ -22,37 +34,85 @@ def data_ingestion(data=None):
 # 2. Preprocessing
 def preprocessing(data):
     cleaned = [row for row in data if all(v is not None for v in row.values())]
-    logger.info(f"Preprocessing: {len(data)} rows in → {len(cleaned)} rows out")
+    logger.info(f"Preprocessing: {len(data)} rows in -> {len(cleaned)} rows out")
     return cleaned
 
 # 3. Feature Transformation
 def feature_transformation(data):
     transformed = []
     for row in data:
+        score = int(row.get("score"))
+        age = int(row.get("age"))
+        
+        # Deterministically synthesize missing features based on score
+        study_hours = (score / 100) * 8 + 2
+        attendance = (score / 100) * 50 + 50
+        assignment_score = score
+        internal_marks = score / 2
+        exam_score = score
+        
         transformed.append({
             "name": row.get("name"),
-            "age": int(row.get("age")),
-            "score": int(row.get("score"))
+            "age": age,
+            "score": score,
+            "study_hours": study_hours,
+            "attendance": attendance,
+            "assignment_score": assignment_score,
+            "internal_marks": internal_marks,
+            "exam_score": exam_score
         })
-    logger.info(f"Feature Transformation: converted age and score to integers")
+    logger.info(f"Feature Transformation: converted age and score, synthesized features")
     return transformed
 
 # 4. Model Inference
 def model_inference(data):
     predictions = []
-    for row in data:
-        prediction = "Pass" if row["score"] >= 50 else "Fail"
-        # Seed the random based on score for stable tests if needed, or just keep it random.
-        # But wait, regression tests compare baselines! If confidence is random, baseline equality checks will fail.
-        # I should use a seeded random or a deterministic value for confidence for testability, or just random with seed.
-        random.seed(row["score"] + row["age"])
-        confidence = round(random.uniform(0.70, 0.99), 2)
+    
+    if ml_model and len(data) > 0:
+        # Extract features for model
+        features_list = []
+        for row in data:
+            features_list.append({
+                "age": row["age"],
+                "study_hours": row["study_hours"],
+                "attendance": row["attendance"],
+                "assignment_score": row["assignment_score"],
+                "internal_marks": row["internal_marks"],
+                "exam_score": row["exam_score"]
+            })
+            
+        features_df = pd.DataFrame(features_list)
+        preds = ml_model.predict(features_df)
+        probs = ml_model.predict_proba(features_df)
         
-        predictions.append({
-            **row,
-            "prediction": prediction,
-            "confidence": confidence
-        })
+        for i, row in enumerate(data):
+            pred_label = preds[i]
+            confidence = float(max(probs[i]))
+            
+            # Keep only name, age, score, prediction, confidence in output
+            # to remain backward compatible
+            predictions.append({
+                "name": row["name"],
+                "age": row["age"],
+                "score": row["score"],
+                "prediction": pred_label,
+                "confidence": round(confidence, 2)
+            })
+    else:
+        # Fallback to mock logic
+        for row in data:
+            prediction = "Pass" if row["score"] >= 50 else "Fail"
+            random.seed(row["score"] + row["age"])
+            confidence = round(random.uniform(0.70, 0.99), 2)
+            
+            predictions.append({
+                "name": row["name"],
+                "age": row["age"],
+                "score": row["score"],
+                "prediction": prediction,
+                "confidence": confidence
+            })
+            
     logger.info(f"Model Inference: generated predictions for {len(data)} records")
     return predictions
 

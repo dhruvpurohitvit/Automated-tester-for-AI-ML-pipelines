@@ -32,7 +32,9 @@ def test_feature_transformation():
 @pytest.mark.pipeline
 @pytest.mark.aiworkflow
 def test_model_inference():
-    transformed = [{"name": "A", "age": 20, "score": 80}, {"name": "B", "age": 21, "score": 40}]
+    raw_transformed = [{"name": "A", "age": "20", "score": "80"}, {"name": "B", "age": "21", "score": "40"}]
+    # Run through feature_transformation to get the synthesized features
+    transformed = feature_transformation(raw_transformed)
     predictions = model_inference(transformed)
     assert len(predictions) == 2
     assert predictions[0]["prediction"] == "Pass"
